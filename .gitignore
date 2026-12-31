@@ -1,0 +1,4 @@
+node_modules/
+appointments.json
+activity.log
+selftest.log
