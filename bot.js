@@ -20,7 +20,13 @@ if (process.env.SELFTEST) {
   global.__sends = sends;
 }
 
-const CLINIC_NAME = process.env.CLINIC_NAME || 'Clinic Booking Demo';
+function loadClinicName() {
+  const raw = (process.env.CLINIC_NAME || '').trim();
+  const parts = raw.split('|').map(v => v.trim()).filter(Boolean);
+  if (!parts.length) return { ar: 'Clinic Booking Demo', en: 'Clinic Booking Demo' };
+  return { ar: parts[0], en: parts[1] || parts[0] };
+}
+const CLINIC_NAME = loadClinicName();
 
 const DEFAULT_DEPARTMENTS = [
   { ar: 'أسنان', en: 'Dentistry' },
@@ -83,7 +89,7 @@ async function initDb() {
 
 const T = {
   en: {
-    welcome: `Welcome to ${CLINIC_NAME}.\nI can book, reschedule or cancel an appointment for you.`,
+    welcome: `Welcome to ${CLINIC_NAME.en}.\nI can book, reschedule or cancel an appointment for you.`,
     choose: 'What would you like to do?',
     book: 'Book an appointment', mine: 'My appointments', cancelAll: 'Back to the menu',
     pickDept: 'Which department do you want to book in?',
@@ -108,7 +114,7 @@ const T = {
     menu: 'Back to the menu.', help: 'Commands: /start to begin, /my to see your appointments, /lang to switch language.',
   },
   ar: {
-    welcome: `أهلاً بك في ${CLINIC_NAME}.\nأقدر أحجزلك ميعاد، أو أغيّره، أو ألغيه.`,
+    welcome: `أهلاً بك في ${CLINIC_NAME.ar}.\nأقدر أحجزلك ميعاد، أو أغيّره، أو ألغيه.`,
     choose: 'تحب تعمل إيه؟',
     book: 'احجز ميعاد', mine: 'مواعيدي', cancelAll: 'رجوع للقائمة',
     pickDept: 'عايز تحجز في أنهي قسم؟',
