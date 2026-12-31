@@ -411,6 +411,25 @@ function startHealthServer() {
   const port = process.env.PORT;
   if (!port) return;
   require('http').createServer(async (req, res) => {
+    const fs = require('fs'), path = require('path');
+    const pub = __dirname;
+    const urlPath = (req.url || '/').split('?')[0];
+    const types = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8',
+                    '.png': 'image/png', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+    if (urlPath === '/' || urlPath === '/index.html') {
+      try {
+        const body = fs.readFileSync(path.join(pub, 'index.html'));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' });
+        return res.end(body);
+      } catch (e) { /* fall through to health text */ }
+    } else if (/^\/(manifest\.json|icon-512\.png|icon-192\.png|apple-touch-icon\.png)$/.test(urlPath)) {
+      try {
+        const body = fs.readFileSync(path.join(pub, urlPath.slice(1)));
+        res.writeHead(200, { 'content-type': types[path.extname(urlPath)] || 'application/octet-stream',
+                             'cache-control': 'public, max-age=86400' });
+        return res.end(body);
+      } catch (e) { /* fall through */ }
+    }
     let booked = '?';
     try {
       const r = await pool.query(`SELECT count(*)::int AS n FROM appointments WHERE status='booked'`);
