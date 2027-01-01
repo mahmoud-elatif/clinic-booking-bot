@@ -153,6 +153,7 @@ function log(kind, chatId, detail) {
 }
 
 const sessions = {};
+const bookingTries = new Map();
 function session(chatId) {
   if (!sessions[chatId]) sessions[chatId] = { lang: 'en', step: 'idle' };
   return sessions[chatId];
@@ -354,6 +355,18 @@ async function handle(chatId, text, from) {
 
   if (s.step === 'confirm') {
     if (/^(✅|ok)/i.test(String(text).trim())) {
+      /* حد بسيط لكل شات: من غير كده أي حد على تليجرام يقدر يحجز عشرات المواعيد
+         ويملأ اليوم، والمرضى الحقيقيين يلاقوا «محجوز». ٦ في الساعة كفاية لأي عيلة. */
+      const now = Date.now();
+      const bk = bookingTries.get(chatId) || { n: 0, t: now };
+      if (now - bk.t > 60 * 60 * 1000) { bk.n = 0; bk.t = now; }
+      if (bk.n >= 6) {
+        s.step = 'idle';
+        return send(chatId, s.lang === 'ar'
+          ? 'عدد الحجوزات من الحساب ده كتير في وقت قصير. جرّب تاني بعد شوية أو كلّم العيادة.'
+          : 'Too many bookings from this account in a short time. Please try again later or call the clinic.', mainKeyboard(t));
+      }
+      bk.n++; bookingTries.set(chatId, bk);
       try {
         const refRes = await pool.query(`SELECT 'A' || nextval('appointment_ref_seq') AS ref`);
         const ref = refRes.rows[0].ref;
@@ -475,13 +488,9 @@ function startHealthServer() {
         return res.end(body);
       } catch (e) { /* fall through */ }
     }
-    let booked = '?';
-    try {
-      const r = await pool.query(`SELECT count(*)::int AS n FROM appointments WHERE status='booked'`);
-      booked = r.rows[0].n;
-    } catch (e) { booked = 'db-error'; }
+    /* قبل كده كان بيرجّع عدد المواعيد الشغالة لأي حد يفتح أي لينك — ده شغل المحل مش شغل الناس. */
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end(`ok - clinic booking bot - ${booked} active appointments - mode=${process.env.BOT_MODE || 'webhook'} - lastUpdate=${lastUpdateAt || 'none'} - ${new Date().toISOString()}\n`);
+    res.end('ok ' + new Date().toISOString() + '\n');
   }).listen(port, () => console.log('health server on port ' + port));
 }
 
